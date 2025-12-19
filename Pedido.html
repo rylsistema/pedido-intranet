@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Intranet - Pedido</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      padding: 30px;
+    }
+
+    .box {
+      max-width: 650px;
+      background: #fff;
+      padding: 25px;
+      border-radius: 8px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+
+    h2 {
+      margin-top: 0;
+    }
+
+    label {
+      display: block;
+      margin-top: 15px;
+      font-weight: bold;
+    }
+
+    input {
+      width: 100%;
+      padding: 8px;
+      margin-top: 5px;
+    }
+
+    .result {
+      margin-top: 10px;
+      background: #eef;
+      padding: 10px;
+      border-radius: 5px;
+    }
+
+    .total {
+      font-size: 20px;
+      font-weight: bold;
+      margin-top: 15px;
+    }
+
+button {
+  margin-top: 20px;
+  padding: 12px;
+  width: 100%;
+  background: #25D366;
+  color: #fff;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  border-radius: 5px;
+}
+
+button:hover {
+  background: #1ebe5b;
+}
+
+  </style>
+</head>
+
+<body>
+
+<div class="box">
+  <h2>Pedido</h2>
+
+  <!-- CLIENTE -->
+  <label>Código do Cliente</label>
+  <input id="codCliente" placeholder="Ex: 1">
+  <div id="clienteInfo" class="result"></div>
+
+  <!-- PRODUTO -->
+  <label>Código do Produto</label>
+  <input id="codProduto" placeholder="Ex: 20">
+  <div id="produtoInfo" class="result"></div>
+
+  <!-- QUANTIDADE -->
+  <label>Quantidade</label>
+  <input id="quantidade" type="number" value="1">
+
+  <!-- TOTAL -->
+  <div class="result total">
+    Total: R$ <span id="total">0,00</span>
+  </div>
+<button onclick="copiarPedido()">Copiar Pedido</button>
+
+</div>
+
+<script>
+
+const API_URL = "https://app.nocodb.com/api/v2";
+const TOKEN = "RuuB8KkrLFonNPfHCi3iJS-VXACyHkODk1Sv4eUu";
+
+const TABLE_CLIENTES = "muulri0q2fgiw6k";
+const TABLE_PRODUTOS = "m0lkw2bq20y6wep";
+
+let precoProduto = 0;
+let clienteAtual = null;
+let produtoAtual = null;
+
+/* ================= CLIENTE ================= */
+
+async function buscarCliente() {
+  const cod = Number(document.getElementById("codCliente").value);
+  if (!cod) return;
+
+  const res = await fetch(
+    `${API_URL}/tables/${TABLE_CLIENTES}/records?where=(CODCLI,eq,${cod})`,
+    { headers: { "xc-token": TOKEN } }
+  );
+
+  const data = await res.json();
+
+  if (data.list && data.list.length > 0) {
+    clienteAtual = data.list[0];
+    document.getElementById("clienteInfo").innerHTML =
+      `<strong>${clienteAtual.RAZAO}</strong>`;
+  } else {
+    clienteAtual = null;
+    document.getElementById("clienteInfo").innerText =
+      "Cliente não encontrado";
+  }
+}
+
+/* ================= PRODUTO ================= */
+
+async function buscarProduto() {
+  const cod = Number(document.getElementById("codProduto").value);
+  if (!cod) return;
+
+  const res = await fetch(
+    `${API_URL}/tables/${TABLE_PRODUTOS}/records?where=(CODPROD,eq,${cod})`,
+    { headers: { "xc-token": TOKEN } }
+  );
+
+  const data = await res.json();
+
+  if (data.list && data.list.length > 0) {
+    produtoAtual = data.list[0];
+    precoProduto = produtoAtual.PRECO;
+
+    document.getElementById("produtoInfo").innerHTML = `
+      <strong>${produtoAtual.DESCRICAO}</strong><br>
+      Preço: R$ ${produtoAtual.PRECO}<br>
+      Embalagem: ${produtoAtual.EMBALAGEM}
+    `;
+    calcularTotal();
+  } else {
+    produtoAtual = null;
+    precoProduto = 0;
+    document.getElementById("produtoInfo").innerText =
+      "Produto não encontrado";
+    calcularTotal();
+  }
+}
+
+/* ================= TOTAL ================= */
+
+function calcularTotal() {
+  const qtd = Number(document.getElementById("quantidade").value || 0);
+  const total = qtd * precoProduto;
+  document.getElementById("total").innerText = total.toFixed(2);
+}
+
+/* ================= COPIAR PEDIDO ================= */
+
+function copiarPedido() {
+  if (!clienteAtual || !produtoAtual) {
+    alert("Preencha cliente e produto antes de copiar o pedido.");
+    return;
+  }
+
+  const qtd = Number(document.getElementById("quantidade").value || 0);
+  const total = (qtd * precoProduto).toFixed(2);
+
+  const texto = `
+PEDIDO
+
+Cliente: ${clienteAtual.RAZAO}
+
+Produto: ${produtoAtual.DESCRICAO}
+Embalagem: ${produtoAtual.EMBALAGEM}
+Preço Unitário: R$ ${produtoAtual.PRECO}
+Quantidade: ${qtd}
+
+TOTAL: R$ ${total}
+  `.trim();
+
+  navigator.clipboard.writeText(texto)
+    .then(() => alert("Pedido copiado!"))
+    .catch(() => alert("Erro ao copiar o pedido."));
+}
+
+/* ================= EVENTOS ================= */
+
+document.getElementById("codCliente")
+  .addEventListener("blur", buscarCliente);
+
+document.getElementById("codProduto")
+  .addEventListener("blur", buscarProduto);
+
+document.getElementById("quantidade")
+  .addEventListener("input", calcularTotal);
+</script>
+
+</script>
+
+</body>
+</html>
